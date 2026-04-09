@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TITÁN V22 | SISTEMA CONDUCTORES</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+
+
+    <style>
+        :root { --marfil: #FFFFF0; --vino: #800020; --azul: #0a192f; --neon: #00f3ff; --negro: #050508; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        
+        body { background: var(--negro); color: white; height: 100vh; overflow: hidden; }
+
+        /* --- LOADER V22 --- */
+        #v22-loader-global {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--negro); z-index: 10000; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .ruta-v22 { position: relative; width: 280px; height: 80px; display: flex; align-items: center; }
+        .linea-ruta { position: absolute; width: 100%; height: 2px; background: rgba(0,243,255,0.1); }
+        #v22-camion-loader { position: absolute; left: 0; color: var(--neon); font-size: 28px; filter: drop-shadow(0 0 10px var(--neon)); }
+        .animar-camion { animation: viajarV22 2.5s infinite linear; }
+        @keyframes viajarV22 { 0% { left: 0%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 85%; opacity: 0; } }
+
+        /* --- LOGIN --- */
+        #pantalla-login { position: fixed; inset: 0; background: var(--negro); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; }
+        .login-box { background: #1a1a1a; padding: 25px; border-radius: 20px; border: 1px solid var(--vino); width: 100%; max-width: 350px; text-align: center; }
+        .in-v22 { width: 100%; padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid #333; background: #000; color: var(--neon); font-weight: bold; text-align: center; }
+
+        /* --- ESTRUCTURA APP --- */
+        #app-content { display: none; height: 100vh; flex-direction: column; }
+        .view { display: none; flex: 1; flex-direction: column; overflow-y: auto; padding-bottom: 80px; background: var(--marfil); }
+        .view.active { display: flex; }
+
+        /* --- NUEVO PANEL DE PERFIL (REEMPLAZA AL MAPA) --- */
+        #v22-perfil-header { 
+            height: 40%; width: 100%; 
+            background: linear-gradient(180deg, var(--negro) 0%, var(--azul) 100%);
+            border-bottom: 3px solid var(--vino); 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 20px;
+        }
+        .avatar-v22 {
+            width: 80px; height: 80px; border-radius: 50%;
+            background: var(--negro); border: 2px solid var(--neon);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 40px; color: var(--neon); margin-bottom: 10px;
+            box-shadow: 0 0 15px var(--neon);
+        }
+        .info-ficha { font-size: 14px; color: #fff; line-height: 1.6; }
+        .info-ficha b { color: var(--neon); text-transform: uppercase; }
+
+        .card-v22 { margin: 15px; padding: 15px; border-radius: 15px; border-left: 5px solid var(--vino); box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .modo-historial { background: linear-gradient(45deg, #800020, #4a0012); color: white; }
+        .modo-activo { background: linear-gradient(45deg, #00f3ff, #004e92); color: #000; border-left-color: #fff; box-shadow: 0 0 20px var(--neon); }
+
+        .btn-main { margin: 10px 15px; padding: 18px; border-radius: 15px; border: none; font-weight: 900; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-inicio { background: #00ff64; color: black; }
+        .btn-fin { background: #ff0033; color: white; }
+
+        /* --- NAV --- */
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: var(--azul); display: flex; justify-content: space-around; padding: 15px 0; border-top: 2px solid var(--vino); z-index: 100; }
+        .nav-item { color: white; opacity: 0.4; font-size: 22px; cursor: pointer; }
+        .nav-item.active { color: var(--neon); opacity: 1; }
+
+        /* --- SETTINGS --- */
+        #view-settings { padding: 20px; color: #000; }
+        .setting-item { 
+            background: var(--vino); 
+            color: white; 
+            margin-bottom: 15px; 
+            padding: 15px; 
+            border-radius: 15px; 
+            border-left: 5px solid var(--neon); 
+        }
+        #v22-chat-box { background: #000; height: 200px; overflow-y: auto; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+        
+    </style>
+</head>
+<body>
+
+    <div id="v22-loader-global">
+        <div class="ruta-v22">
+            <div class="linea-ruta"></div>
+            <i class="fas fa-map-marker-alt" style="color:var(--vino); position:absolute; left:0;"></i>
+            <div id="v22-camion-loader"><i class="fas fa-truck-moving"></i></div>
+            <i class="fas fa-flag-checkered" style="color:var(--neon); position:absolute; right:0;"></i>
+        </div>
+        <div style="margin-top:20px; letter-spacing:2px; font-size:12px;">SISTEMA TITÁN V22: CARGANDO...</div>
+        <div id="v22-porcentaje" style="color:var(--neon); font-family:monospace; margin-top:5px;">0%</div>
+    </div>
+
+    <div id="pantalla-login">
+        <div class="login-box">
+            <h2 style="color: var(--neon); margin-bottom: 20px;">TITÁN V22</h2>
+            <input type="text" id="login-rut" placeholder="INGRESA TU RUT" class="in-v22">
+            <input type="tel" id="login-tel" placeholder="TELÉFONO REGISTRADO" class="in-v22">
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0; color: var(--neon); font-size: 14px;">
+                <input type="checkbox" id="check-recuerdame" style="width: 18px; height: 18px; accent-color: var(--vino);">
+                <label for="check-recuerdame">MANTENER SESIÓN INICIADA</label>
+            </div>
+            <button onclick="procesarLogin()" class="btn-main" style="width: 100%; background: var(--vino); color: white; margin: 15px 0 0 0;">
+                ACCEDER AL SISTEMA
+            </button>
+        </div>
+    </div>
+
+    <div id="app-content">
+        <div id="view-ruta" class="view active">
+            <div id="v22-perfil-header">
+                <div class="avatar-v22"><i class="fas fa-user-tie"></i></div>
+                <h2 id="nombre-perfil" style="color:var(--neon); text-transform:uppercase; margin-bottom:5px;">---</h2>
+                <div class="info-ficha">
+                    <p>ID EMPLEADO: <b id="ficha-id">---</b></p>
+                    <p>RUT: <b id="ficha-rut">---</b></p>
+                    <p>TELÉFONO: <b id="ficha-tel">---</b></p>
+                    <p>ESTADO: <b id="ficha-status" style="color:#00ff64;">CONECTADO</b></p>
+                </div>
+            </div>
+
+            <div id="perfil-info" style="padding: 15px; color: #000; font-weight: bold; display:none;">
+                <i class="fas fa-user-circle"></i> CONDUCTOR: <span id="nombre-display">---</span>
+            </div>
+
+            <div id="modal-inteligente" class="card-v22 modo-historial" style="display: none;">
+                <small id="label-estado">CARGA</small>
+                <h2 id="txt-guia" style="margin: 5px 0;">GUÍA: ---</h2>
+                <p id="txt-patente">Patente: ---</p>
+            </div>
+            <button id="btnAccion" class="btn-main btn-inicio" onclick="toggleServicio()" style="display: none;">
+                <i class="fas fa-play"></i> INICIAR RUTA
+            </button>
+        </div>
+
+        <div id="view-docs" class="view">
+            <div class="card-v22 modo-historial" style="border-left-color: var(--neon);">
+                <h3>MIS GUÍAS</h3>
+                <small>HISTORIAL COMPLETO</small>
+            </div>
+            <div id="lista-historial" style="padding: 0 15px;"></div>
+        </div>
+
+        <div id="view-settings" class="view">
+            <h2 style="margin-bottom: 20px;">CONFIGURACIÓN</h2>
+            <div class="setting-item">
+                <h4>CENTRO DE MENSAJES</h4>
+                <div id="v22-chat-box"></div>
+                <div style="gap: 5px; margin-top: 10px; display: flex;">
+                    <input type="text" id="v22-input-msg" placeholder="Escribir..." style="flex:1; padding:10px; border-radius:20px;">
+                    <button onclick="responderAdmin()" style="background:var(--neon); border:none; width:40px; border-radius:50%;"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+            <div class="setting-item">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><h4>ESTADO GPS</h4><p id="gps-status" style="font-size:12px;">En espera</p></div>
+                    <i class="fas fa-satellite-dish" style="color:var(--marfil); font-size:20px;"></i>
+                </div>
+            </div>
+            <button onclick="cerrarSesion()" style="width:calc(100% - 30px); margin:15px; padding:15px; background:#ff0033; color:white; border:none; border-radius:15px; font-weight:bold;">
+                <i class="fas fa-sign-out-alt"></i> CERRAR SESIÓN
+            </button>
+        </div>
+
+        <nav class="nav-bar">
+            <div class="nav-item active" onclick="cambiarVista('view-ruta', this)"><i class="fas fa-route"></i></div>
+            <div class="nav-item" onclick="cambiarVista('view-docs', this)"><i class="fas fa-file-invoice"></i></div>
+            <div class="nav-item" onclick="cambiarVista('view-settings', this)"><i class="fas fa-cog"></i></div>
+        </nav>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAs-Ej6W2p_yYI7YI0",
+            databaseURL: "https://admelohimsys-default-rtdb.firebaseio.com",
+            projectId: "admelohimsys"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let USER_DATA = null;
+        let VIAJE_ACTUAL = null;
+        let WATCH_ID = null;
+
+        function v22_Loader(show) {
+            const l = document.getElementById('v22-loader-global');
+            const c = document.getElementById('v22-camion-loader');
+            const p = document.getElementById('v22-porcentaje');
+            if(show) {
+                l.style.display = 'flex';
+                c.classList.add('animar-camion');
+                let count = 0;
+                window.v22_int = setInterval(() => {
+                    count += Math.floor(Math.random() * 3) + 1;
+                    if(count <= 100) p.innerText = count + "%";
+                    else clearInterval(window.v22_int);
+                }, 50);
+            } else {
+                l.style.display = 'none';
+                clearInterval(window.v22_int);
+            }
+        }
+
+        function procesarLogin() {
+            const rut = document.getElementById('login-rut').value.trim().toUpperCase();
+            const tel = document.getElementById('login-tel').value.trim();
+            if(!rut || !tel) { alert("Datos incompletos"); return; }
+
+            v22_Loader(true);
+
+            setTimeout(() => {
+                db.ref('V22_PRO/Personal').once('value', (snap) => {
+                    let encontrado = false;
+                    snap.forEach((hijo) => {
+                        const d = hijo.val();
+                        if (d.rut === rut && d.telefono === tel) {
+                            USER_DATA = { 
+                                id: hijo.key, 
+                                nombre: d.nombre, 
+                                rut: d.rut, 
+                                telefono: d.telefono 
+                            };
+                            encontrado = true;
+                        }
+                    });
+
+                    if (encontrado) {
+                        v22_Loader(false);
+                        document.getElementById('pantalla-login').style.display = 'none';
+                        document.getElementById('app-content').style.display = 'flex';
+                        
+                        // Llenar Ficha de Perfil
+                        document.getElementById('nombre-perfil').innerText = USER_DATA.nombre;
+                        document.getElementById('ficha-id').innerText = USER_DATA.id;
+                        document.getElementById('ficha-rut').innerText = USER_DATA.rut;
+                        document.getElementById('ficha-tel').innerText = USER_DATA.telefono;
+                        
+                        // Compatibilidad con funciones existentes
+                        document.getElementById('nombre-display').innerText = USER_DATA.nombre.toUpperCase();
+                        
+                        escucharServicios();
+                        conectarChatV22();
+                    } else {
+                        v22_Loader(false);
+                        alert("DATOS INCORRECTOS.");
+                    }
+                });
+            }, 500);
+        }
+
+        // FUNCIONES DE MAPA ANULADAS PARA LIMPIEZA
+        function inicializarMapa() { console.log("Visual de mapa reemplazado por Perfil."); }
+
+        function escucharServicios() {
+            db.ref('V22_PRO/Historial_General').on('value', (snap) => {
+                let activo = null; let historial = [];
+                snap.forEach((v) => {
+                    const viaje = v.val();
+                    if (viaje.chofer && viaje.chofer.toUpperCase().trim() === USER_DATA.nombre.toUpperCase().trim()) {
+                        if (viaje.estado !== "Finalizado") activo = viaje;
+                        historial.push(viaje);
+                    }
+                });
+                actualizarInterfaz(activo, historial);
+            });
+        }
+
+        function actualizarInterfaz(activo, historial) {
+            const modal = document.getElementById('modal-inteligente');
+            const btn = document.getElementById('btnAccion');
+            const lista = document.getElementById('lista-historial');
+            modal.style.display = "block";
+            VIAJE_ACTUAL = activo || (historial.length > 0 ? historial[historial.length - 1] : null);
+
+            if (activo) {
+                modal.className = "card-v22 modo-activo";
+                document.getElementById('label-estado').innerHTML = "🚢 SERVICIO ASIGNADO";
+                btn.style.display = "flex";
+                document.getElementById('ficha-status').innerText = "EN RUTA";
+                document.getElementById('ficha-status').style.color = "var(--neon)";
+            } else if (VIAJE_ACTUAL) {
+                modal.className = "card-v22 modo-historial";
+                document.getElementById('label-estado').innerHTML = "🕒 ÚLTIMA CARGA";
+                btn.style.display = "none";
+                document.getElementById('ficha-status').innerText = "CONECTADO / DISPONIBLE";
+                document.getElementById('ficha-status').style.color = "#00ff64";
+            }
+
+            if(VIAJE_ACTUAL) {
+                document.getElementById('txt-guia').innerText = "GUÍA: " + VIAJE_ACTUAL.cotizacion;
+                document.getElementById('txt-patente').innerText = "Patente: " + VIAJE_ACTUAL.patente;
+            }
+
+            lista.innerHTML = "";
+            historial.reverse().forEach(h => {
+                lista.innerHTML += `<div class="card-v22" style="background:#fff; color:#000;"><b>GUÍA: ${h.cotizacion}</b><br><small>${h.patente} - ${h.estado || 'Finalizado'}</small></div>`;
+            });
+        }
+
+        async function toggleServicio() {
+            const btn = document.getElementById('btnAccion');
+            const inicio = btn.classList.contains('btn-inicio');
+
+            if (inicio) {
+                btn.classList.replace('btn-inicio', 'btn-fin');
+                btn.innerHTML = '<i class="fas fa-stop"></i> FINALIZAR SERVICIO';
+                db.ref(`V22_PRO/Personal/${USER_DATA.id}/stats`).update({ estado: "En Servicio" });
+                
+                // Mantenemos la lógica de GPS en segundo plano para el Admin
+                WATCH_ID = navigator.geolocation.watchPosition(pos => {
+                    const lat = pos.coords.latitude; const lng = pos.coords.longitude;
+                    document.getElementById('gps-status').innerHTML = '<span style="color:#00ff64">SISTEMA GPS ACTIVO</span>';
+                    db.ref(`V22_PRO/Monitoreo_En_Vivo/${USER_DATA.id}`).set({ lat, lng, nombre: USER_DATA.nombre, patente: VIAJE_ACTUAL.patente, t: Date.now() });
+                });
+            } else {
+                if(!confirm("¿Finalizar servicio?")) return;
+                const snap = await db.ref('V22_PRO/Historial_General').once('value');
+                snap.forEach(c => { if(c.val().cotizacion === VIAJE_ACTUAL.cotizacion) c.ref.update({ estado: "Finalizado" }); });
+                db.ref(`V22_PRO/Personal/${USER_DATA.id}/stats`).update({ estado: "Disponible" });
+                navigator.geolocation.clearWatch(WATCH_ID);
+                db.ref(`V22_PRO/Monitoreo_En_Vivo/${USER_DATA.id}`).remove();
+                btn.classList.replace('btn-fin', 'btn-inicio');
+                btn.innerHTML = '<i class="fas fa-play"></i> INICIAR RUTA';
+                document.getElementById('gps-status').innerHTML = 'En espera';
+            }
+        }
+
+        function conectarChatV22() {
+            db.ref('V22_PRO/Chat_Operativo').limitToLast(15).on('value', (snap) => {
+                const box = document.getElementById('v22-chat-box');
+                box.innerHTML = "";
+                snap.forEach(c => {
+                    const m = c.val();
+                    const esAdmin = (m.tipo === "admin");
+                    const color = esAdmin ? "#00f3ff" : "#fff";
+                    const align = esAdmin ? "flex-start" : "flex-end";
+                    box.innerHTML += `<div style="align-self:${align}; background:${esAdmin?'#111':'#800020'}; padding:8px; border-radius:10px; max-width:80%; color:${color}; font-size:13px;"><b>${m.user}:</b><br>${m.msg}</div>`;
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        function responderAdmin() {
+            const input = document.getElementById('v22-input-msg');
+            if(!input.value.trim()) return;
+            db.ref('V22_PRO/Chat_Operativo').push({ user: USER_DATA.nombre, msg: input.value, time: Date.now(), tipo: "chofer" });
+            input.value = "";
+        }
+
+        function cambiarVista(id, el) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+        }
+
+function cerrarSesion() {
+            if(confirm("¿Cerrar sesión?")) location.reload();
+        }
+    </script>
+
+    <script>
+    // Sincronización con Monitor Admin
+    (() => {
+        const actualizarMonitorAdmin = async () => {
+            if (!USER_DATA || !VIAJE_ACTUAL) return;
+            const patenteActual = VIAJE_ACTUAL.patente;
+            try {
+                const flotaRef = db.ref('V22_PRO/Flota');
+                const snap = await flotaRef.once('value');
+                let keyCamion = null;
+                snap.forEach(hijo => { if (hijo.val().patente === patenteActual) keyCamion = hijo.key; });
+                if (keyCamion) {
+                    const cambios = {};
+                    cambios[`V22_PRO/Flota/${keyCamion}`] = {
+                        estado: 'LIBRE',
+                        choferActual: '',
+                        guiaActual: '',
+                        patente: patenteActual,
+                        fecha: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+                    };
+                    cambios[`V22_PRO/Personal/${USER_DATA.id}/stats/estado`] = "Disponible";
+                    await db.ref().update(cambios);
+                }
+            } catch (error) { console.error("Error sincronización:", error); }
+        };
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('#btnAccion');
+            if (btn && btn.classList.contains('btn-fin')) { actualizarMonitorAdmin(); }
+        });
+    })();
+    </script>
+    
+    <script>
+    // Modal Historial
+    (function() {
+        const style = document.createElement('style');
+        style.innerHTML = `#v22_modal_historial{display:none;position:fixed;inset:0;background:rgba(5,5,8,0.95);z-index:20000;padding:20px;align-items:center;justify-content:center}.v22-modal-content{background:var(--marfil);width:100%;max-width:400px;height:80vh;border-radius:20px;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--vino)}.v22-modal-header{background:var(--vino);color:white;padding:15px;display:flex;justify-content:space-between;align-items:center}#v22_h_lista{flex:1;overflow-y:auto;padding:15px}.v22-btn-abrir{margin:20px auto;width:80%;padding:15px;background:var(--vino);color:white;border:1px solid var(--neon);border-radius:15px;font-weight:bold;text-align:center;cursor:pointer}`;
+        document.head.appendChild(style);
+        const container = document.createElement('div');
+        container.innerHTML = `<div id="v22_modal_historial"><div class="v22-modal-content"><div class="v22-modal-header"><span><i class="fas fa-history"></i> HISTORIAL DE RUTAS</span><i class="fas fa-times" onclick="document.getElementById('v22_modal_historial').style.display='none'"></i></div><div id="v22_h_lista"></div></div></div><div id="btn_abrir_historial_v22" class="v22-btn-abrir" style="display:none;"><i class="fas fa-list-ul"></i> VER HISTORIAL COMPLETO</div>`;
+        document.body.appendChild(container);
+        const monitorPestanas = () => {
+            const btnH = document.getElementById('btn_abrir_historial_v22');
+            const vistaDocs = document.getElementById('view-docs');
+            const listaOriginal = document.getElementById('lista-historial');
+            if(listaOriginal) listaOriginal.style.display = 'none';
+            if (vistaDocs && vistaDocs.classList.contains('active')) {
+                btnH.style.display = 'block';
+                if (btnH.parentElement !== vistaDocs) vistaDocs.appendChild(btnH);
+            } else { btnH.style.display = 'none'; }
+        };
+        document.querySelector('.nav-bar').addEventListener('click', () => { setTimeout(monitorPestanas, 150); });
+        window.v22_AbrirHistorial = () => {
+            const listaOriginal = document.getElementById('lista-historial');
+            const destino = document.getElementById('v22_h_lista');
+            if (listaOriginal) { destino.innerHTML = listaOriginal.innerHTML; document.getElementById('v22_modal_historial').style.display = 'flex'; }
+        };
+        document.getElementById('btn_abrir_historial_v22').onclick = window.v22_AbrirHistorial;
+        setTimeout(monitorPestanas, 500);
+    })();
+    </script>
+
+    <script>
+    // Motor Persistencia y Auto-Login
+    (function() {
+        const SESSION_KEY = 'TITAN_V22_STATE';
+        const KEY_DATOS = 'TITAN_V22_USER_CREDENTIALS';
+
+        const restaurarSesion = () => {
+            const guardado = localStorage.getItem(SESSION_KEY);
+            if (guardado) {
+                try {
+                    const data = JSON.parse(guardado);
+                    window.USER_DATA = data;
+                    const pLogin = document.getElementById('pantalla-login');
+                    const pApp = document.getElementById('app-content');
+                    if (pLogin && pApp) {
+                        pLogin.style.setProperty('display', 'none', 'important');
+                        pApp.style.setProperty('display', 'flex', 'important');
+                        document.getElementById('nombre-perfil').innerText = data.nombre;
+                        document.getElementById('ficha-id').innerText = data.id;
+                        document.getElementById('ficha-rut').innerText = data.rut;
+                        document.getElementById('ficha-tel').innerText = data.telefono;
+                        if (typeof escucharServicios === 'function') escucharServicios();
+                        if (typeof conectarChatV22 === 'function') conectarChatV22();
+                    }
+                } catch (e) { console.error(e); }
+            }
+        };
+
+        const ejecutarAutoLogin = () => {
+            if(localStorage.getItem(SESSION_KEY)) return;
+            const guardado = localStorage.getItem(KEY_DATOS);
+            if (guardado) {
+                const data = JSON.parse(guardado);
+                const inputRut = document.getElementById('login-rut');
+                const inputTel = document.getElementById('login-tel');
+                if (inputRut && inputTel) {
+                    inputRut.value = data.rut; inputTel.value = data.tel;
+                    if(document.getElementById('check-recuerdame')) document.getElementById('check-recuerdame').checked = true;
+                    if (typeof procesarLogin === 'function') procesarLogin(); 
+                }
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            if (e.target.innerText && e.target.innerText.includes('ACCEDER')) {
+                const checkbox = document.getElementById('check-recuerdame');
+                if (checkbox && checkbox.checked) {
+                    const credenciales = { rut: document.getElementById('login-rut').value, tel: document.getElementById('login-tel').value };
+                    localStorage.setItem(KEY_DATOS, JSON.stringify(credenciales));
+                }
+            }
+        });
+
+        setInterval(() => {
+            if (window.USER_DATA && !localStorage.getItem(SESSION_KEY)) {
+                localStorage.setItem(SESSION_KEY, JSON.stringify(window.USER_DATA));
+            }
+        }, 1000);
+
+        window.addEventListener('load', () => {
+            restaurarSesion();
+            const btnCerrar = document.querySelector('button[onclick="cerrarSesion()"]');
+            if (btnCerrar) {
+                btnCerrar.onclick = null;
+                btnCerrar.onclick = function() {
+                    if (confirm("¿Cerrar sesión?")) {
+                        localStorage.removeItem(SESSION_KEY);
+                        localStorage.removeItem(KEY_DATOS);
+                        location.reload();
+                    }
+                };
+            }
+        });
+        setTimeout(ejecutarAutoLogin, 600);
+    })();
+    </script>
+    <script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('Titán V22: Service Worker Activo', reg))
+            .catch(err => console.log('Error al registrar SW', err));
+    });
+}
+</script>
+
+</body>
+</html>
